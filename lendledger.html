@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LendLedger — peer-to-peer lending records</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* Theme modelled on https://varathana.github.io/FinPlanner/ (neo-brutalist: black borders, hard shadows, green accent) */
+  * { box-sizing: border-box; }
+  :root {
+    --font-heading: "Space Grotesk", "Segoe UI", Arial, sans-serif;
+    --font-body: "Inter", "Segoe UI", Arial, sans-serif;
+    --font-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+    --primary: #2ECC40; --primary-dark: #22a233;
+    --ink: #000; --paper: #FAFAFA;
+    --border: 3px solid #000;
+    --shadow: 4px 4px 0 #000; --shadow-sm: 3px 3px 0 #000;
+    --red: #b91c1c; --green: #059669; --amber: #d97706; --purple: #7c3aed;
+  }
+  @keyframes fadeInUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes popIn { 0% { opacity: 0; transform: translateY(10px) scale(.985); } 100% { opacity: 1; transform: none; } }
+  html { background: var(--paper); }
+  [hidden] { display: none !important; }
+  body {
+    font-family: var(--font-body); color: #000; margin: 0; padding: 0 0 60px;
+    background-color: var(--paper); background-image: radial-gradient(#00000014 1.4px, transparent 1.4px); background-size: 22px 22px;
+  }
+  .site-header { background: #000; color: #fff; border-bottom: var(--border); padding: 14px 20px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 20; }
+  .site-header .mark { color: var(--primary); }
+  .site-header .brand { font-family: var(--font-heading); font-weight: 900; font-size: 18px; letter-spacing: -.02em; }
+  .site-header .brand b { color: var(--primary); }
+  .site-header .tagline.bad { color: #ff8a80; opacity: 1; }
+  .site-header .userbox { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 11px; }
+  .site-header .userbox .btn { padding: 4px 9px; font-size: 10.5px; }
+  .site-header .tagline { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .6; margin-left: auto; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-family: var(--font-heading); font-size: 26px; margin: 0 0 6px; font-weight: 900; letter-spacing: -.02em; animation: fadeInUp .5s ease-out both; }
+  h1 b { color: var(--primary-dark); }
+  p.subtitle { font-family: var(--font-mono); opacity: .65; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 24px; animation: fadeInUp .5s ease-out both; }
+  h3 { font-family: var(--font-heading); text-transform: uppercase; letter-spacing: .03em; font-size: 14px; margin: 0 0 10px; font-weight: 900; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 22px; flex-wrap: wrap; align-items: center; }
+  .tab-btn { font-family: var(--font-heading); padding: 10px 20px; border: var(--border); background: #fff; cursor: pointer; font-size: 13px; font-weight: 700; color: #000; text-transform: uppercase; letter-spacing: .03em; box-shadow: var(--shadow-sm); }
+  .tab-btn[aria-selected="true"] { background: var(--primary); }
+  .tabs .spacer { flex: 1; }
+  .tab-panel { animation: popIn .4s cubic-bezier(.22,1,.36,1) both; }
+
+  button { font-family: var(--font-body); border-radius: 0; cursor: pointer; transition: transform .12s ease, box-shadow .12s ease, background .12s; }
+  button:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow); }
+  button:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000; }
+  .btn { padding: 8px 14px; font-size: 12px; font-weight: 700; border: 2px solid #000; background: #fff; color: #000; text-transform: uppercase; letter-spacing: .02em; }
+  .btn[aria-pressed="true"], .btn.primary { background: var(--primary); }
+  .btn.danger { background: #fff; color: var(--red); }
+  .btn.danger:hover { background: #ffe4e1; }
+  .btn.primary { border-width: 3px; box-shadow: var(--shadow-sm); }
+  :focus-visible { outline: 3px solid var(--primary-dark); outline-offset: 2px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .card { background: #fff; padding: 14px 16px; box-shadow: var(--shadow-sm); border: var(--border); border-left: 6px solid var(--primary-dark); animation: fadeInUp .45s ease-out both; transition: box-shadow .2s, transform .2s; }
+  .card:hover { box-shadow: var(--shadow); transform: translate(-2px, -2px); }
+  .card.b { border-left-color: var(--green); } .card.c { border-left-color: var(--amber); } .card.d { border-left-color: var(--purple); } .card.r { border-left-color: var(--red); }
+  .card .label { font-family: var(--font-mono); font-size: 10.5px; opacity: .6; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .card .value { font-family: var(--font-heading); font-size: 22px; font-weight: 900; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .card .note2 { font-size: 11.5px; opacity: .65; margin-top: 2px; }
+
+  .panel { background: #fff; padding: 18px 20px; box-shadow: var(--shadow-sm); border: var(--border); margin-bottom: 20px; animation: fadeInUp .5s ease-out both; }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .panel-head h3 { margin: 0; font-size: 15px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .callout { border: var(--border); border-left: 6px solid var(--primary-dark); background: #eaffec; padding: 14px 16px; box-shadow: var(--shadow-sm); font-size: 13px; }
+  .callout p { margin: 4px 0; }
+
+  label { display: block; font-size: 12px; font-weight: 700; margin-top: 10px; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .02em; }
+  input[type=text], input[type=tel], input[type=date], input[type=password], select {
+    width: 100%; padding: 8px 9px; font-family: var(--font-body); font-size: 14px; border: 2px solid #000; border-radius: 0; outline: none; background: #fff; color: #000;
+    transition: box-shadow .15s ease, transform .12s ease; }
+  input:focus, select:focus { box-shadow: 3px 3px 0 var(--primary-dark); transform: translate(-1px, -1px); }
+  .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+  .err { color: var(--red); font-size: 12px; font-weight: 700; min-height: 1em; margin-top: 3px; }
+  .note { font-size: 11.5px; opacity: .7; line-height: 1.5; margin: 10px 0 0; }
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13.5px; border-bottom: 1px dashed #bbb; }
+  .kv:last-child { border-bottom: 0; }
+  .kv span:first-child { font-weight: 600; opacity: .65; text-transform: uppercase; font-size: 11.5px; letter-spacing: .03em; align-self: center; }
+  .kv span:last-child { font-family: var(--font-mono); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .green-t { color: var(--green); } .red-t { color: var(--red); } .muted { opacity: .65; }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+  .table-scroll { overflow: auto; border: var(--border); background: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #d1d5db; white-space: nowrap; }
+  th { background: #000; color: #fff; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; font-size: 11.5px; }
+  td.num, th.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .stmt th, .stmt td { padding: 7px 7px; font-size: 12px; }
+  .stmt th { font-size: 10.5px; white-space: normal; line-height: 1.2; vertical-align: bottom; }
+  .stmt td.part { white-space: normal; min-width: 130px; }
+  .stmt td.part small { display: block; opacity: .6; font-size: 11px; }
+  .stmt .btn { padding: 3px 7px; font-size: 10.5px; }
+  tbody tr:nth-child(even) { background: #f4f4f4; }
+  tbody tr:hover { background: #eaffec; }
+  tr.click { cursor: pointer; }
+  .tag { display: inline-block; border: 2px solid #000; padding: 1px 7px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; text-transform: uppercase; background: #fff; }
+  .tag.green { background: var(--primary); } .tag.red { background: #ffb4ae; } .tag.amber { background: #ffe08a; } .tag.gray { background: #e5e7eb; }
+
+  dialog { border: var(--border); border-radius: 0; padding: 22px; width: min(600px, calc(100% - 24px)); box-shadow: 8px 8px 0 #000; color: #000; font-family: var(--font-body); background: #fff; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .seg-btns { display: flex; gap: 0; margin: 10px 0 4px; }
+  .seg-btns button { flex: 1; border: 2px solid #000; padding: 9px; font-weight: 700; text-transform: uppercase; font-size: 12px; background: #fff; }
+  .seg-btns button + button { border-left: 0; }
+  .seg-btns button[aria-pressed="true"] { background: var(--primary); }
+  .seg-btns button:hover { transform: none; box-shadow: none; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #000; color: #fff; padding: 10px 18px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; border: 2px solid var(--primary); box-shadow: var(--shadow); z-index: 50; }
+  footer { text-align: center; font-family: var(--font-mono); font-size: 11px; opacity: .6; padding: 10px 16px 30px; text-transform: uppercase; letter-spacing: .06em; }
+
+  @media (max-width: 760px) { .two, .controls { grid-template-columns: 1fr; } .site-header .tagline { display: none; } .site-header .userbox #userEmail { display: none; } h1 { font-size: 21px; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  @media print { .site-header, .tabs, button, .actions { display: none !important; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<div class="site-header">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mark" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+  <span class="brand"><b>Lend</b>Ledger</span>
+  <span class="tagline" id="syncStatus" role="status">Loading…</span>
+  <span class="userbox" id="userBox" hidden><span id="userEmail"></span><button type="button" class="btn" id="signOutBtn">Sign out</button></span>
+</div>
+
+<div class="wrap" id="authGate" style="max-width:480px" hidden>
+  <div class="panel">
+    <h3 style="font-size:17px">Sign in to LendLedger</h3>
+    <p class="note" style="margin-top:0">Your loans are saved to your own private cloud account, so they are available on every device and are not stored in the public web page.</p>
+    <form id="authForm" novalidate>
+      <button type="button" class="btn" id="aGoogle" style="width:100%;justify-content:center;display:flex;gap:10px;align-items:center">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+        Continue with Google
+      </button>
+      <p class="note" style="text-align:center;margin:10px 0 0">or use email and password</p>
+      <label for="aEmail">Email</label><input id="aEmail" type="text" inputmode="email" autocomplete="username">
+      <label for="aPass">Password</label><input id="aPass" type="password" autocomplete="current-password" placeholder="At least 6 characters">
+      <div class="err" id="aErr" role="alert"></div>
+      <p class="note" id="aInfo" role="status" style="margin-top:0;font-weight:700"></p>
+      <div class="actions"><button type="submit" class="btn primary" id="aSignIn">Sign in</button><button type="button" class="btn" id="aSignUp">Create account</button><button type="button" class="btn" id="aForgot">Forgot password?</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="wrap" id="resetGate" style="max-width:480px" hidden>
+  <div class="panel">
+    <h3 style="font-size:17px">Set a new password</h3>
+    <form id="resetForm" novalidate>
+      <label for="rPass">New password</label><input id="rPass" type="password" autocomplete="new-password" placeholder="At least 6 characters">
+      <label for="rPass2">Confirm new password</label><input id="rPass2" type="password" autocomplete="new-password">
+      <div class="err" id="rErr" role="alert"></div>
+      <div class="actions"><button type="submit" class="btn primary" id="rSave">Save new password</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="wrap" id="app">
+  <h1><b>Peer-to-Peer</b> Lending Record Keeper</h1>
+  <p class="subtitle" id="recap"></p>
+
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab-btn" role="tab" data-tab="loans" aria-selected="true">Loans</button>
+    <button type="button" class="tab-btn" role="tab" data-tab="backup" aria-selected="false">Backup</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn primary" id="newLoanBtn">+ New loan</button>
+  </div>
+
+  <div id="panelLoans" class="tab-panel" role="tabpanel">
+    <div class="cards">
+      <div class="card b"><div class="label">You will receive</div><div class="value green-t" id="mReceive">₹0</div><div class="note2" id="mReceiveNote"></div></div>
+      <div class="card r"><div class="label">You owe</div><div class="value red-t" id="mOwe">₹0</div><div class="note2" id="mOweNote"></div></div>
+      <div class="card c"><div class="label">Interest outstanding (lent)</div><div class="value" id="mIntRecv">₹0</div><div class="note2">Accrued, not yet received</div></div>
+      <div class="card d"><div class="label">Active loans</div><div class="value" id="mActive">0</div><div class="note2" id="mActiveNote"></div></div>
+    </div>
+
+    <div class="panel" id="list">
+      <div class="panel-head"><h3>All loans</h3>
+        <div class="toolbar" id="filters">
+          <button class="btn" data-f="all" aria-pressed="true">All</button>
+          <button class="btn" data-f="lent" aria-pressed="false">Lent</button>
+          <button class="btn" data-f="borrowed" aria-pressed="false">Borrowed</button>
+          <button class="btn" data-f="active" aria-pressed="false">Active</button>
+          <button class="btn" data-f="settled" aria-pressed="false">Settled</button>
+        </div>
+      </div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Person</th><th>Type</th><th class="num">Principal</th><th>Rate</th><th>Since</th><th class="num">Interest due</th><th class="num">Total due</th><th>Status</th></tr></thead>
+        <tbody id="loanRows"></tbody>
+      </table></div>
+      <p class="note" id="emptyMsg" hidden>No loans yet. Click “+ New loan” to record money you lent or borrowed.</p>
+    </div>
+
+    <div id="detail" hidden>
+      <div class="panel">
+        <div class="panel-head"><div><h3 id="dTitle" style="font-size:18px"></h3><div class="note" style="margin:2px 0 0" id="dSub"></div></div>
+          <div class="toolbar">
+            <button class="btn primary" id="dPay"></button>
+            <button class="btn" id="dEdit">Edit</button>
+            <button class="btn" id="dShare">Copy statement</button>
+            <button class="btn danger" id="dDelete">Delete</button>
+            <button class="btn" id="dClose">Close</button>
+          </div>
+        </div>
+        <div class="two">
+          <div class="card" id="dDueCard"><div class="label" id="dDueLabel"></div><div class="value" id="dDue"></div>
+            <div style="height:8px"></div>
+            <div class="kv"><span>Principal outstanding</span><span id="dPrin"></span></div>
+            <div class="kv"><span>Interest outstanding</span><span id="dInt"></span></div>
+            <div class="kv"><span>Total paid so far</span><span id="dPaid"></span></div>
+            <div class="kv"><span>Total interest earned</span><span id="dEarned"></span></div>
+          </div>
+          <div class="card b"><div class="label">Loan terms</div>
+            <div style="height:8px"></div>
+            <div class="kv"><span>Original principal</span><span id="dOrig"></span></div>
+            <div class="kv"><span>Interest</span><span id="dRate"></span></div>
+            <div class="kv"><span>Loan date</span><span id="dStart"></span></div>
+            <div class="kv"><span>Time elapsed</span><span id="dElapsed"></span></div>
+            <div class="kv"><span>Phone</span><span id="dPhone"></span></div>
+            <p class="note" id="dNotes"></p>
+          </div>
+        </div>
+        <h3 style="margin-top:20px">Monthly statement</h3>
+        <div class="table-scroll"><table class="stmt">
+          <thead><tr><th>Date</th><th>Particulars</th><th class="num">Interest for month</th><th class="num">Payment</th><th class="num">To interest</th><th class="num">To principal</th><th class="num">Principal</th><th class="num">Interest</th><th class="num">Total</th><th></th></tr></thead>
+          <tbody id="dHist"></tbody>
+          <tfoot id="dFoot"></tfoot>
+        </table></div>
+        <p class="note">Each month row shows the interest added for that month and the balance at month end. Payments appear as their own rows on the date they were made.</p>
+      </div>
+    </div>
+
+    <div class="callout">
+      <p><strong>How interest is calculated.</strong> Rate may be per month or per year (yearly ÷ 12 per month). Elapsed time is whole calendar months plus leftover days ÷ 30. <strong>Simple</strong> interest accrues on the outstanding principal only; <strong>compound</strong> adds unpaid interest to the balance every month. Each payment clears accrued interest first, then reduces principal. Amounts are kept in whole paise.</p>
+    </div>
+  </div>
+
+  <div id="panelBackup" class="tab-panel" role="tabpanel" hidden>
+    <div class="panel">
+      <div class="panel-head"><h3>Backup &amp; restore</h3></div>
+      <p class="note" id="storageNote" style="margin-top:0"></p>
+      <div class="actions">
+        <button class="btn primary" id="exportBtn">Export backup (.json)</button>
+        <button class="btn" id="importBtn">Restore from file…</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+        <span class="note" id="backupMsg" role="status" style="margin:0"></span>
+      </div>
+    </div>
+  </div>
+</div>
+<footer>Record keeping &amp; calculation only · Not legal, tax or financial advice</footer>
+
+<dialog id="loanDlg">
+  <form id="loanForm" method="dialog" novalidate>
+    <h3 id="loanDlgTitle" style="font-size:17px">New loan</h3>
+    <div class="seg-btns" id="fDirection">
+      <button type="button" data-v="lent" aria-pressed="true">I lent</button>
+      <button type="button" data-v="borrowed" aria-pressed="false">I borrowed</button>
+    </div>
+    <div class="controls">
+      <div><label for="fName" id="fNameLbl">Borrower name</label><input id="fName" type="text" autocomplete="off" placeholder="e.g. Ramesh Kumar"><div class="err" id="eName"></div></div>
+      <div><label for="fPhone">Phone (optional)</label><input id="fPhone" type="tel" placeholder="+91"></div>
+      <div><label for="fAmount">Principal amount (₹)</label><input id="fAmount" type="text" inputmode="decimal" placeholder="100000"><div class="err" id="eAmount"></div></div>
+      <div><label for="fDate">Loan date</label><input id="fDate" type="date"><div class="err" id="eDate"></div></div>
+      <div><label for="fRate">Interest rate (%)</label><input id="fRate" type="text" inputmode="decimal" placeholder="2"><div class="err" id="eRate"></div></div>
+      <div><label for="fPeriod">Rate is per</label><select id="fPeriod"><option value="month">Month</option><option value="year">Year</option></select></div>
+      <div><label for="fType">Interest type</label><select id="fType"><option value="simple">Simple</option><option value="compound">Compound (monthly)</option></select></div>
+      <div><label for="fNotes">Notes (optional)</label><input id="fNotes" type="text"></div>
+    </div>
+    <p class="note" id="fTypeHelp"></p>
+    <div class="actions"><button class="btn primary" id="loanSave" type="button">Save loan</button><button class="btn" type="button" id="loanCancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="payDlg">
+  <form method="dialog" novalidate>
+    <h3 id="payTitle" style="font-size:17px">Record payment</h3>
+    <div class="card" style="margin:12px 0"><div class="label">Due on selected date</div><div class="value" id="payDue"></div><div class="note2" id="payDueSplit"></div></div>
+    <div class="controls">
+      <div><label for="pAmount" id="pAmountLbl">Amount (₹)</label><input id="pAmount" type="text" inputmode="decimal" placeholder="0"><div class="err" id="ePay"></div></div>
+      <div><label for="pDate">Payment date</label><input id="pDate" type="date"></div>
+      <div style="grid-column:1/-1"><label for="pNote">Note (optional)</label><input id="pNote" type="text" placeholder="e.g. UPI, cash"></div>
+    </div>
+    <p class="note" id="payWarn" style="color:var(--amber);opacity:1;font-weight:700"></p>
+    <p class="note">Payments clear accrued interest first, then reduce the principal.</p>
+    <div class="actions"><button class="btn primary" id="paySave" type="button">Save payment</button><button class="btn" type="button" id="payCancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ===== Cloud storage settings (Supabase) =====
+  // Paste your project URL and the public "anon" key (Project Settings → API). The anon key is safe to publish
+  // because row-level security (see supabase.sql) lets each user read and write only their own rows.
+  // Leave both empty to run in local-only mode (data stays in this browser).
+  const CONFIG = {
+    SUPABASE_URL: 'https://vgifppurhfjbpzzkgcou.supabase.co',
+    SUPABASE_ANON_KEY: 'sb_publishable_3Wh7x1H5SAVmZOVz2Q6X1Q__DXF5lfu'
+  };
+
+  // ================= dates =================
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
+  const pad = n => String(n).padStart(2, '0');
+  const toISO = dt => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  const todayISO = () => toISO(new Date());
+  function isValidISO(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const { y, m, d } = parseISO(s), dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
+  const utc = s => { const { y, m, d } = parseISO(s); return Date.UTC(y, m - 1, d); };
+  const diffDays = (a, b) => Math.round((utc(b) - utc(a)) / 86400000);
+  const daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+  function addMonths(s, n) {
+    const { y, m, d } = parseISO(s), t = y * 12 + (m - 1) + n;
+    const ny = Math.floor(t / 12), nm = (t % 12) + 1;
+    return `${ny}-${pad(nm)}-${pad(Math.min(d, daysInMonth(ny, nm)))}`;
+  }
+  function elapsedMonths(from, to) {
+    if (to <= from) return { whole: 0, days: 0 };
+    const a = parseISO(from), b = parseISO(to);
+    let whole = (b.y - a.y) * 12 + (b.m - a.m);
+    if (addMonths(from, whole) > to) whole -= 1;
+    return { whole, days: diffDays(addMonths(from, whole), to) };
+  }
+  function fmtDate(s) { const { y, m, d } = parseISO(s); return `${d} ${MONTHS[m - 1]} ${y}`; }
+  function describeElapsed(from, to) {
+    const { whole, days } = elapsedMonths(from, to), parts = [];
+    if (Math.floor(whole / 12)) parts.push(Math.floor(whole / 12) + 'y');
+    if (whole % 12) parts.push((whole % 12) + 'm');
+    if (days || !parts.length) parts.push(days + 'd');
+    return parts.join(' ');
+  }
+
+  // ================= money =================
+  function inr(paise, decimals = true) {
+    const neg = paise < 0, abs = Math.abs(Math.round(paise));
+    const rupees = String(Math.floor(abs / 100));
+    let g = rupees;
+    if (rupees.length > 3) g = rupees.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + rupees.slice(-3);
+    return (neg ? '-' : '') + '₹' + g + (decimals ? '.' + pad(abs % 100) : '');
+  }
+  function parseRupees(input) {
+    const c = String(input).replace(/[,\s₹]/g, '');
+    if (!/^\d+(\.\d{1,2})?$/.test(c)) return null;
+    const [r, f = ''] = c.split('.');
+    const p = Number(r) * 100 + Number(f.padEnd(2, '0'));
+    return Number.isSafeInteger(p) && p > 0 ? p : null;
+  }
+  const paiseToInput = p => (p % 100 === 0 ? String(p / 100) : `${Math.floor(p / 100)}.${pad(p % 100)}`);
+
+  // ================= interest engine (same rules as the iOS app) =================
+  const monthlyRate = l => (l.ratePeriod === 'month' ? l.rate / 100 : l.rate / 1200);
+  function accrue(principal, interest, m, type, from, to) {
+    const { whole, days } = elapsedMonths(from, to), frac = days / 30;
+    if (type === 'simple') return Math.round(principal * m * (whole + frac));
+    const total = principal + interest;
+    return Math.round(total * Math.pow(1 + m, whole) * (1 + m * frac) - total);
+  }
+  function computeLoan(loan, asOf) {
+    const m = monthlyRate(loan);
+    let principal = loan.principal, interest = 0, cursor = loan.startDate;
+    let totalPaid = 0, interestPaid = 0, principalPaid = 0, earned = 0, excess = 0;
+    const entries = [{ date: loan.startDate, kind: 'loan', amount: loan.principal, toInterest: 0, toPrincipal: 0, principalAfter: principal, interestAfter: 0 }];
+    const pays = loan.payments.map((p, i) => ({ p, i })).filter(x => x.p.date <= asOf)
+      .sort((a, b) => (a.p.date === b.p.date ? a.i - b.i : a.p.date < b.p.date ? -1 : 1)).map(x => x.p);
+    for (const p of pays) {
+      const date = p.date < cursor ? cursor : p.date;
+      const added = accrue(principal, interest, m, loan.interestType, cursor, date);
+      interest += added; earned += added; cursor = date;
+      const applied = Math.min(p.amount, principal + interest);
+      const toInterest = Math.min(applied, interest), toPrincipal = applied - toInterest;
+      interest -= toInterest; principal -= toPrincipal;
+      totalPaid += applied; interestPaid += toInterest; principalPaid += toPrincipal; excess += p.amount - applied;
+      entries.push({ date, kind: 'payment', amount: p.amount, toInterest, toPrincipal, principalAfter: principal, interestAfter: interest, paymentId: p.id, note: p.note, excess: p.amount - applied });
+    }
+    if (principal > 0) {
+      const added = accrue(principal, interest, m, loan.interestType, cursor, asOf < cursor ? cursor : asOf);
+      interest += added; earned += added;
+    }
+    return { principalOutstanding: principal, interestOutstanding: interest, totalDue: principal + interest,
+      totalPaid, interestPaid, principalPaid, totalInterestEarned: earned, excessPaid: excess, settled: principal + interest === 0, entries };
+  }
+  // Month-by-month statement: one row per month (balances at month end) with payment rows in between.
+  function monthlyStatement(loan, asOf) {
+    const full = computeLoan(loan, asOf);
+    const pays = full.entries.filter(e => e.kind === 'payment');
+    const rows = [{ type: 'loan', date: loan.startDate, principal: loan.principal, interest: 0, total: loan.principal }];
+    let prev = computeLoan(loan, loan.startDate), prevDate = loan.startDate, pi = 0;
+    const bounds = [];
+    for (let k = 1; k <= 1200; k++) { const b = addMonths(loan.startDate, k); if (b > asOf) break; bounds.push({ date: b, label: 'Month ' + k }); }
+    const last = bounds.length ? bounds[bounds.length - 1].date : loan.startDate;
+    if (asOf > last) bounds.push({ date: asOf, label: 'Month ' + (bounds.length + 1) + ' (part, to ' + fmtDate(asOf) + ')' });
+    for (const b of bounds) {
+      while (pi < pays.length && pays[pi].date <= b.date) {
+        const e = pays[pi++];
+        rows.push({ type: 'payment', date: e.date, payment: e.amount, toInterest: e.toInterest, toPrincipal: e.toPrincipal,
+          principal: e.principalAfter, interest: e.interestAfter, total: e.principalAfter + e.interestAfter, id: e.paymentId, note: e.note, excess: e.excess });
+      }
+      const s = computeLoan(loan, b.date);
+      rows.push({ type: 'month', date: b.date, label: b.label, from: prevDate, added: s.totalInterestEarned - prev.totalInterestEarned,
+        principal: s.principalOutstanding, interest: s.interestOutstanding, total: s.totalDue });
+      prev = s; prevDate = b.date;
+      if (s.settled && pi >= pays.length) break;
+    }
+    while (pi < pays.length) {
+      const e = pays[pi++];
+      rows.push({ type: 'payment', date: e.date, payment: e.amount, toInterest: e.toInterest, toPrincipal: e.toPrincipal,
+        principal: e.principalAfter, interest: e.interestAfter, total: e.principalAfter + e.interestAfter, id: e.paymentId, note: e.note, excess: e.excess });
+    }
+    return rows;
+  }
+  const describeRate = l => `${l.rate}% per ${l.ratePeriod === 'month' ? 'month' : 'year'}, ${l.interestType === 'simple' ? 'simple' : 'compound (monthly)'}`;
+
+  // ================= storage =================
+  const KEY = 'lendledger.v1';
+  const isPaise = n => Number.isSafeInteger(n) && n > 0;
+  function sanitize(input) {
+    if (!Array.isArray(input)) return [];
+    const out = [];
+    for (const l of input) {
+      if (!l || typeof l.id !== 'string' || typeof l.counterparty !== 'string' || !isPaise(l.principal) ||
+          typeof l.rate !== 'number' || !(l.rate >= 0) || !['month', 'year'].includes(l.ratePeriod) ||
+          !['simple', 'compound'].includes(l.interestType) || !['lent', 'borrowed'].includes(l.direction) ||
+          typeof l.startDate !== 'string' || !isValidISO(l.startDate)) continue;
+      const payments = (Array.isArray(l.payments) ? l.payments : [])
+        .filter(p => p && typeof p.id === 'string' && isPaise(p.amount) && typeof p.date === 'string' && isValidISO(p.date))
+        .map(p => ({ id: p.id, date: p.date, amount: p.amount, note: typeof p.note === 'string' ? p.note : undefined }));
+      out.push({ id: l.id, counterparty: l.counterparty, phone: typeof l.phone === 'string' ? l.phone : undefined,
+        direction: l.direction, principal: l.principal, rate: l.rate, ratePeriod: l.ratePeriod, interestType: l.interestType,
+        startDate: l.startDate, notes: typeof l.notes === 'string' ? l.notes : undefined, payments,
+        createdAt: typeof l.createdAt === 'string' ? l.createdAt : new Date().toISOString() });
+    }
+    return out;
+  }
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+  // ================= cloud sync (Supabase) =================
+  // Signed-in users' loans live in the Supabase `loans` table (one row per loan, protected by row-level security).
+  // localStorage is only an offline cache. With no Supabase config the page works in local-only mode.
+  const sb = (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY && window.supabase)
+    ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
+  let user = null, cacheKey = KEY, loans = [];
+  let synced = new Map();            // loan id -> JSON last confirmed on the server
+  let syncing = false, syncAgain = false, retryTimer = null, rev = 0;   // rev counts local edits
+
+  function readKey(k) { try { return sanitize(JSON.parse(localStorage.getItem(k) || '{}').loans); } catch (e) { return []; } }
+  const writeCache = () => { try { localStorage.setItem(cacheKey, JSON.stringify({ version: 1, loans, syncedIds: [...synced.keys()] })); } catch (e) { /* storage full or blocked */ } };
+  const pendingKey = () => cacheKey + '.pending';
+  function setStatus(text, bad) { const el = document.getElementById('syncStatus'); el.textContent = text; el.classList.toggle('bad', !!bad); }
+  const isDirty = () => loans.length !== synced.size || loans.some(l => synced.get(l.id) !== JSON.stringify(l));
+
+  function save() {
+    rev++;
+    writeCache();
+    if (!sb || !user) return;
+    localStorage.setItem(pendingKey(), '1');
+    sync();
+  }
+  async function sync() {
+    if (!sb || !user) return true;
+    if (syncing) { syncAgain = true; return true; }
+    syncing = true; clearTimeout(retryTimer); setStatus('Saving…');
+    try {
+      do {
+        syncAgain = false;
+        const cur = new Map(loans.map(l => [l.id, JSON.stringify(l)]));
+        const up = loans.filter(l => synced.get(l.id) !== cur.get(l.id));
+        const del = [...synced.keys()].filter(id => !cur.has(id));
+        if (up.length) {
+          const { error } = await sb.from('loans').upsert(up.map(l => ({ user_id: user.id, id: l.id, data: l })), { onConflict: 'user_id,id' });
+          if (error) throw error;
+          up.forEach(l => synced.set(l.id, cur.get(l.id)));
+        }
+        if (del.length) {
+          const { error } = await sb.from('loans').delete().in('id', del);
+          if (error) throw error;
+          del.forEach(id => synced.delete(id));
+        }
+      } while (syncAgain);
+      if (!isDirty()) localStorage.removeItem(pendingKey());
+      setStatus('Saved to cloud');
+      return true;
+    } catch (e) {
+      setStatus('Not saved to cloud · retrying', true);
+      retryTimer = setTimeout(sync, 15000);
+      return false;
+    } finally { syncing = false; }
+  }
+  async function pull() {
+    const startRev = rev;
+    const { data, error } = await sb.from('loans').select('id,data');
+    if (error) throw error;
+    if (startRev !== rev) return false;   // the user edited while loading; keep their changes
+    loans = sanitize(data.map(r => r.data));
+    synced = new Map(loans.map(l => [l.id, JSON.stringify(l)]));
+    writeCache();
+    return true;
+  }
+  async function offerLegacyUpload() {
+    const flag = 'lendledger.migrated.' + user.id, legacy = readKey(KEY);
+    if (!legacy.length || localStorage.getItem(flag)) return;
+    localStorage.setItem(flag, '1');
+    if (!confirm(`${legacy.length} loan(s) are saved in this browser from before you signed in. Upload them to your account?`)) return;
+    const have = new Set(loans.map(l => l.id));
+    loans = [...loans, ...legacy.filter(l => !have.has(l.id))];
+    save();
+  }
+  async function onSignedIn(session) {
+    user = session.user; cacheKey = KEY + '.' + user.id; synced = new Map(); openId = null;
+    $('authGate').hidden = true; $('app').hidden = false; $('userBox').hidden = false; $('userEmail').textContent = user.email || '';
+    $('storageNote').textContent = 'Your records are saved to your private cloud account and cached in this browser for offline viewing. Export a backup now and then for extra safety. Backup files use the same format as the iOS app.';
+    loans = readKey(cacheKey); render();
+    try {
+      setStatus('Loading…');
+      if (localStorage.getItem(pendingKey())) {
+        // Unsent offline edits: remember which loans the server had so offline deletes still apply.
+        try { synced = new Map((JSON.parse(localStorage.getItem(cacheKey)).syncedIds || []).map(id => [id, ''])); } catch (e) { /* ignore */ }
+        if (!(await sync())) return;
+      }
+      const fresh = await pull(); await offerLegacyUpload(); render();
+      if (fresh && !syncing) setStatus('Saved to cloud');
+    } catch (e) { setStatus('Offline · showing cached data', true); }
+  }
+  function onSignedOut() {
+    user = null; cacheKey = KEY; loans = []; synced = new Map(); openId = null; clearTimeout(retryTimer);
+    $('app').hidden = true; $('userBox').hidden = true; $('authGate').hidden = false;
+    setStatus('Signed out'); render();
+  }
+  async function refreshFromCloud() {
+    if (!sb || !user || syncing || isDirty() || document.querySelector('dialog[open]')) return;
+    try { if (await pull()) { render(); setStatus('Saved to cloud'); } } catch (e) { /* keep showing current data */ }
+  }
+
+  // ================= helpers =================
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let toastTimer;
+  function toast(msg) {
+    let t = document.querySelector('.toast');
+    if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2600);
+  }
+  let filter = 'all', openId = null;
+
+  // ================= render =================
+  function render() {
+    const today = todayISO();
+    const rows = loans.map(l => ({ l, s: computeLoan(l, today) }));
+    const sum = (arr, f) => arr.reduce((a, r) => a + f(r), 0);
+    const lent = rows.filter(r => r.l.direction === 'lent'), borrowed = rows.filter(r => r.l.direction === 'borrowed');
+    const active = rows.filter(r => !r.s.settled);
+    $('mReceive').textContent = inr(sum(lent, r => r.s.totalDue), false);
+    $('mReceiveNote').textContent = `${lent.filter(r => !r.s.settled).length} active loans lent`;
+    $('mOwe').textContent = inr(sum(borrowed, r => r.s.totalDue), false);
+    $('mOweNote').textContent = `${borrowed.filter(r => !r.s.settled).length} active loans borrowed`;
+    $('mIntRecv').textContent = inr(sum(lent, r => r.s.interestOutstanding), false);
+    $('mActive').textContent = active.length;
+    $('mActiveNote').textContent = `${rows.length - active.length} settled`;
+    $('recap').textContent = rows.length
+      ? `${rows.length} loan${rows.length > 1 ? 's' : ''} · as of ${fmtDate(today)} · all amounts in Indian rupees (₹)`
+      : 'Record money you lent or borrowed — interest is worked out automatically in ₹';
+
+    const vis = rows.filter(r => filter === 'all' || filter === r.l.direction || (filter === 'active' && !r.s.settled) || (filter === 'settled' && r.s.settled))
+      .sort((a, b) => Number(a.s.settled) - Number(b.s.settled) || (a.l.startDate < b.l.startDate ? 1 : -1));
+    $('loanRows').innerHTML = vis.map(({ l, s }) => `
+      <tr class="click" data-open="${esc(l.id)}" tabindex="0">
+        <td><strong>${esc(l.counterparty)}</strong></td>
+        <td>${l.direction === 'lent' ? 'Lent' : 'Borrowed'}</td>
+        <td class="num">${inr(l.principal)}</td>
+        <td>${l.rate}%/${l.ratePeriod === 'month' ? 'mo' : 'yr'} ${l.interestType}</td>
+        <td>${fmtDate(l.startDate)}</td>
+        <td class="num">${inr(s.interestOutstanding)}</td>
+        <td class="num"><strong>${inr(s.totalDue)}</strong></td>
+        <td><span class="tag ${s.settled ? 'gray' : l.direction === 'lent' ? 'green' : 'red'}">${s.settled ? 'Settled' : l.direction === 'lent' ? 'To receive' : 'To pay'}</span></td>
+      </tr>`).join('');
+    $('emptyMsg').hidden = rows.length > 0;
+    document.querySelectorAll('#filters button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
+    renderDetail();
+  }
+
+  function renderDetail() {
+    const loan = loans.find(l => l.id === openId);
+    $('detail').hidden = !loan;
+    if (!loan) return;
+    const today = todayISO(), s = computeLoan(loan, today), lent = loan.direction === 'lent';
+    $('dTitle').textContent = loan.counterparty;
+    $('dSub').textContent = `${lent ? 'Lent to' : 'Borrowed from'} ${loan.counterparty} · ${describeRate(loan)}`;
+    $('dPay').textContent = lent ? '+ Payment received' : '+ Payment made';
+    $('dDueCard').className = 'card ' + (s.settled ? 'c' : lent ? 'b' : 'r');
+    $('dDueLabel').textContent = s.settled ? 'Settled' : lent ? 'They owe you today' : 'You owe today';
+    $('dDue').textContent = inr(s.totalDue);
+    $('dDue').className = 'value ' + (s.settled ? 'muted' : lent ? 'green-t' : 'red-t');
+    $('dPrin').textContent = inr(s.principalOutstanding);
+    $('dInt').textContent = inr(s.interestOutstanding);
+    $('dPaid').textContent = inr(s.totalPaid);
+    $('dEarned').textContent = inr(s.totalInterestEarned);
+    $('dOrig').textContent = inr(loan.principal);
+    $('dRate').textContent = describeRate(loan);
+    $('dStart').textContent = fmtDate(loan.startDate);
+    $('dElapsed').textContent = describeElapsed(loan.startDate, today);
+    $('dPhone').textContent = loan.phone || '—';
+    $('dNotes').textContent = loan.notes || '';
+    const st = monthlyStatement(loan, today), dash = '<td class="num muted">—</td>';
+    const bal = r => `<td class="num">${inr(r.principal)}</td><td class="num">${inr(r.interest)}</td><td class="num"><strong>${inr(r.total)}</strong></td>`;
+    $('dHist').innerHTML = st.map(r => r.type === 'loan'
+      ? `<tr><td>${fmtDate(r.date)}</td><td class="part"><strong>Loan ${lent ? 'given' : 'received'}</strong></td>${dash}${dash}${dash}${dash}${bal(r)}<td></td></tr>`
+      : r.type === 'month'
+      ? `<tr><td>${fmtDate(r.date)}</td><td class="part"><strong>${r.label}</strong><small>${fmtDate(r.from)} → ${fmtDate(r.date)}</small></td><td class="num">${inr(r.added)}</td>${dash}${dash}${dash}${bal(r)}<td></td></tr>`
+      : `<tr style="background:#eaffec"><td>${fmtDate(r.date)}</td><td class="part"><span class="tag green">${lent ? 'Received' : 'Paid'}</span>${r.note ? ' ' + esc(r.note) : ''}${r.excess ? ' <span class="tag amber">extra ' + inr(r.excess) + ' ignored</span>' : ''}</td>${dash}
+          <td class="num"><strong>${inr(r.payment)}</strong></td><td class="num">${inr(r.toInterest)}</td><td class="num">${inr(r.toPrincipal)}</td>${bal(r)}
+          <td><button class="btn danger" data-delpay="${esc(r.id)}">Delete</button></td></tr>`).join('');
+    $('dFoot').innerHTML = `<tr style="background:#000;color:#fff;font-weight:700"><td colspan="2">TOTAL</td><td class="num">${inr(s.totalInterestEarned)}</td><td class="num">${inr(s.totalPaid)}</td><td class="num">${inr(s.interestPaid)}</td><td class="num">${inr(s.principalPaid)}</td><td class="num">${inr(s.principalOutstanding)}</td><td class="num">${inr(s.interestOutstanding)}</td><td class="num">${inr(s.totalDue)}</td><td></td></tr>`;
+  }
+
+  // ================= loan form =================
+  let editingId = null, formDir = 'lent';
+  function setDir(v) {
+    formDir = v;
+    document.querySelectorAll('#fDirection button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+    $('fNameLbl').textContent = v === 'lent' ? 'Borrower name' : 'Lender name';
+  }
+  function typeHelp() {
+    $('fTypeHelp').textContent = $('fType').value === 'simple'
+      ? 'Interest is charged only on the outstanding principal.'
+      : 'Unpaid interest is added to the balance every month and earns interest too.';
+  }
+  function openLoanForm(loan) {
+    editingId = loan ? loan.id : null;
+    $('loanDlgTitle').textContent = loan ? 'Edit loan' : 'New loan';
+    setDir(loan ? loan.direction : 'lent');
+    $('fName').value = loan ? loan.counterparty : '';
+    $('fPhone').value = loan ? loan.phone || '' : '';
+    $('fAmount').value = loan ? paiseToInput(loan.principal) : '';
+    $('fDate').value = loan ? loan.startDate : todayISO();
+    $('fRate').value = loan ? String(loan.rate) : '';
+    $('fPeriod').value = loan ? loan.ratePeriod : 'month';
+    $('fType').value = loan ? loan.interestType : 'simple';
+    $('fNotes').value = loan ? loan.notes || '' : '';
+    ['eName', 'eAmount', 'eDate', 'eRate'].forEach(id => $(id).textContent = '');
+    typeHelp();
+    $('loanDlg').showModal();
+    $('fName').focus();
+  }
+  function saveLoan() {
+    const name = $('fName').value.trim(), principal = parseRupees($('fAmount').value);
+    const rateStr = $('fRate').value.trim(), rate = Number(rateStr), date = $('fDate').value;
+    const e = { eName: !name ? 'Enter the person’s name' : '',
+      eAmount: principal === null ? 'Enter a valid amount in rupees (up to 2 decimals)' : '',
+      eDate: !isValidISO(date) ? 'Pick a valid date' : '',
+      eRate: rateStr === '' || !Number.isFinite(rate) || rate < 0 || rate > 1000 ? 'Enter a rate between 0 and 1000' : '' };
+    Object.keys(e).forEach(k => $(k).textContent = e[k]);
+    if (Object.values(e).some(Boolean)) return;
+    const existing = loans.find(l => l.id === editingId);
+    const loan = { id: existing ? existing.id : newId(), counterparty: name, phone: $('fPhone').value.trim() || undefined,
+      direction: formDir, principal, rate, ratePeriod: $('fPeriod').value, interestType: $('fType').value, startDate: date,
+      notes: $('fNotes').value.trim() || undefined, payments: existing ? existing.payments : [],
+      createdAt: existing ? existing.createdAt : new Date().toISOString() };
+    loans = existing ? loans.map(l => (l.id === loan.id ? loan : l)) : [loan, ...loans];
+    save(); $('loanDlg').close(); openId = loan.id; render(); toast('Loan saved');
+  }
+
+  // ================= payment form =================
+  function updatePayPreview() {
+    const loan = loans.find(l => l.id === openId); if (!loan) return;
+    const date = $('pDate').value, d = isValidISO(date) ? date : todayISO(), s = computeLoan(loan, d);
+    $('payDue').textContent = inr(s.totalDue);
+    $('payDueSplit').textContent = `Principal ${inr(s.principalOutstanding)} + interest ${inr(s.interestOutstanding)}`;
+    const p = parseRupees($('pAmount').value);
+    $('payWarn').textContent = p !== null && p > s.totalDue ? `This is more than the amount due. The extra ${inr(p - s.totalDue)} will not be counted.` : '';
+  }
+  function openPayForm() {
+    const loan = loans.find(l => l.id === openId); if (!loan) return;
+    $('payTitle').textContent = `${loan.direction === 'lent' ? 'Payment received from' : 'Payment made to'} ${loan.counterparty}`;
+    $('pAmountLbl').textContent = loan.direction === 'lent' ? 'Amount received (₹)' : 'Amount paid (₹)';
+    $('pAmount').value = ''; $('pNote').value = ''; $('pDate').value = todayISO(); $('ePay').textContent = '';
+    updatePayPreview(); $('payDlg').showModal(); $('pAmount').focus();
+  }
+  function savePayment() {
+    const loan = loans.find(l => l.id === openId); if (!loan) return;
+    const p = parseRupees($('pAmount').value), date = $('pDate').value;
+    if (p === null) { $('ePay').textContent = 'Enter a valid amount in rupees'; return; }
+    if (!isValidISO(date)) { $('ePay').textContent = 'Pick a valid date'; return; }
+    if (date < loan.startDate) { $('ePay').textContent = 'Payment date cannot be before the loan date'; return; }
+    loan.payments.push({ id: newId(), date, amount: p, note: $('pNote').value.trim() || undefined });
+    save(); $('payDlg').close(); render(); toast('Payment recorded');
+  }
+
+  // ================= statement / backup =================
+  function statement(loan) {
+    const today = todayISO(), s = computeLoan(loan, today);
+    return [`Loan statement as of ${fmtDate(today)}`,
+      `${loan.direction === 'lent' ? 'Lent to' : 'Borrowed from'}: ${loan.counterparty}`,
+      `Principal: ${inr(loan.principal)} on ${fmtDate(loan.startDate)}`,
+      `Interest: ${describeRate(loan)}`, '',
+      ...s.entries.filter(e => e.kind === 'payment').map(e => `${fmtDate(e.date)}: paid ${inr(e.amount)}`), '',
+      `Total paid: ${inr(s.totalPaid)}`, `Principal outstanding: ${inr(s.principalOutstanding)}`,
+      `Interest outstanding: ${inr(s.interestOutstanding)}`, `Total due: ${inr(s.totalDue)}`].join('\n');
+  }
+  function download(name, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ================= events =================
+  function showTab(name) {
+    $('panelLoans').hidden = name !== 'loans'; $('panelBackup').hidden = name !== 'backup';
+    document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  }
+  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  $('newLoanBtn').addEventListener('click', () => { showTab('loans'); openLoanForm(null); });
+  $('filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; render(); } });
+  function openRow(e) {
+    const tr = e.target.closest('[data-open]'); if (!tr) return;
+    openId = tr.dataset.open; render(); $('detail').scrollIntoView({ behavior: 'smooth' });
+  }
+  $('loanRows').addEventListener('click', openRow);
+  $('loanRows').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(e); } });
+  $('dClose').addEventListener('click', () => { openId = null; renderDetail(); });
+  $('dPay').addEventListener('click', openPayForm);
+  $('dEdit').addEventListener('click', () => openLoanForm(loans.find(l => l.id === openId)));
+  $('dShare').addEventListener('click', async () => {
+    const loan = loans.find(l => l.id === openId); if (!loan) return;
+    try { await navigator.clipboard.writeText(statement(loan)); toast('Statement copied'); }
+    catch (e) { window.prompt('Copy the statement:', statement(loan)); }
+  });
+  $('dDelete').addEventListener('click', () => {
+    const loan = loans.find(l => l.id === openId); if (!loan) return;
+    if (!confirm(`Delete the loan with ${loan.counterparty} and all its payments? This cannot be undone.`)) return;
+    loans = loans.filter(l => l.id !== loan.id); openId = null; save(); render(); toast('Loan deleted');
+  });
+  $('dHist').addEventListener('click', e => {
+    const b = e.target.closest('[data-delpay]'); const loan = loans.find(l => l.id === openId);
+    if (!b || !loan || !confirm('Delete this payment? Interest will be recalculated.')) return;
+    loan.payments = loan.payments.filter(p => p.id !== b.dataset.delpay); save(); render();
+  });
+  $('fDirection').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setDir(b.dataset.v); });
+  $('fType').addEventListener('change', typeHelp);
+  $('loanSave').addEventListener('click', saveLoan);
+  $('loanCancel').addEventListener('click', () => $('loanDlg').close());
+  $('loanForm').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); saveLoan(); } });
+  $('pAmount').addEventListener('input', () => { $('ePay').textContent = ''; updatePayPreview(); });
+  $('pDate').addEventListener('input', updatePayPreview);
+  $('paySave').addEventListener('click', savePayment);
+  $('payCancel').addEventListener('click', () => $('payDlg').close());
+  $('payDlg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); savePayment(); } });
+  $('exportBtn').addEventListener('click', () => {
+    download(`lendledger-backup-${todayISO()}.json`, JSON.stringify({ app: 'LendLedger', version: 1, exportedAt: new Date().toISOString(), loans }, null, 2));
+    $('backupMsg').textContent = `Exported ${loans.length} loan(s).`;
+  });
+  $('importBtn').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (data.app !== 'LendLedger' || !Array.isArray(data.loans)) throw new Error('This file is not a LendLedger backup.');
+      const imported = sanitize(data.loans);
+      if (!confirm(`Replace the ${loans.length} loan(s) currently saved with ${imported.length} loan(s) from the backup?`)) return;
+      loans = imported; openId = null; save(); render(); $('backupMsg').textContent = `Restored ${imported.length} loan(s).`;
+    } catch (err) { $('backupMsg').textContent = 'Restore failed: ' + err.message; }
+  });
+
+  $('authForm').addEventListener('submit', e => e.preventDefault());
+  async function authAction(mode) {
+    const email = $('aEmail').value.trim(), password = $('aPass').value, err = $('aErr'), info = $('aInfo');
+    err.textContent = ''; info.textContent = '';
+    if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Enter a valid email address'; return; }
+    if (mode !== 'reset' && password.length < 6) { err.textContent = 'Password must be at least 6 characters'; return; }
+    ['aSignIn', 'aSignUp', 'aForgot'].forEach(id => $(id).disabled = true);
+    try {
+      if (mode === 'in') {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) err.textContent = error.message;
+      } else if (mode === 'up') {
+        const { data, error } = await sb.auth.signUp({ email, password });
+        if (error) err.textContent = error.message;
+        else if (!data.session) info.textContent = 'Account created. Check your email to confirm it, then sign in.';
+      } else {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+        if (error) err.textContent = error.message;
+        else info.textContent = 'If an account exists for this email, a password reset link has been sent. Open it on this device.';
+      }
+    } catch (x) { err.textContent = 'Could not reach the server. Check your connection and try again.'; }
+    ['aSignIn', 'aSignUp', 'aForgot'].forEach(id => $(id).disabled = false);
+  }
+  $('aSignIn').addEventListener('click', () => authAction('in'));
+  $('aSignUp').addEventListener('click', () => authAction('up'));
+  $('aForgot').addEventListener('click', () => authAction('reset'));
+  $('aGoogle').addEventListener('click', async () => {
+    const btn = $('aGoogle'), err = $('aErr'); err.textContent = ''; $('aInfo').textContent = '';
+    btn.disabled = true;
+    try {
+      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+      if (error) { err.textContent = error.message; btn.disabled = false; }
+    } catch (x) { err.textContent = 'Could not reach the server. Check your connection and try again.'; btn.disabled = false; }
+  });
+
+  // Password recovery: the emailed link signs the user in temporarily and asks for a new password.
+  let recovering = !!sb && /type=recovery/.test(location.hash);
+  function showRecovery() {
+    recovering = true;
+    $('app').hidden = true; $('authGate').hidden = true; $('resetGate').hidden = false; $('rPass').focus();
+  }
+  $('resetForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const p = $('rPass').value, err = $('rErr'); err.textContent = '';
+    if (p.length < 6) { err.textContent = 'Password must be at least 6 characters'; return; }
+    if (p !== $('rPass2').value) { err.textContent = 'Passwords do not match'; return; }
+    $('rSave').disabled = true;
+    try {
+      const { error } = await sb.auth.updateUser({ password: p });
+      if (error) { err.textContent = error.message; }
+      else {
+        recovering = false; $('rPass').value = $('rPass2').value = '';
+        history.replaceState(null, '', location.pathname + location.search);
+        $('resetGate').hidden = true;
+        const { data } = await sb.auth.getSession();
+        if (data.session) await onSignedIn(data.session); else onSignedOut();
+        toast('Password updated');
+      }
+    } catch (x) { err.textContent = 'Could not reach the server. Try again.'; }
+    $('rSave').disabled = false;
+  });
+  $('signOutBtn').addEventListener('click', async () => {
+    if (isDirty() && !(await sync()) && !confirm('Some changes have not reached the cloud yet. Sign out anyway and lose them?')) return;
+    localStorage.removeItem(cacheKey); localStorage.removeItem(pendingKey());
+    await sb.auth.signOut();
+    onSignedOut();
+  });
+  window.addEventListener('online', () => { if (sb && user) sync(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshFromCloud(); });
+
+  if (sb) {
+    $('app').hidden = true;
+    const urlErr = (location.hash + '&' + location.search).match(/error_description=([^&]+)/);
+    if (urlErr) {
+      $('aErr').textContent = decodeURIComponent(urlErr[1].replace(/\+/g, ' '));
+      history.replaceState(null, '', location.pathname);
+    }
+    if (recovering) showRecovery();
+    sb.auth.onAuthStateChange((event, session) => {
+      // Defer: calling Supabase from inside this callback can deadlock.
+      setTimeout(() => {
+        if (event === 'PASSWORD_RECOVERY') { showRecovery(); return; }
+        if (recovering) return;   // wait until a new password has been set
+        if (session) { if (!user || user.id !== session.user.id) onSignedIn(session); }
+        else if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') onSignedOut();
+      }, 0);
+    });
+  } else {
+    $('storageNote').textContent = CONFIG.SUPABASE_URL
+      ? 'Cloud storage could not be loaded (check your connection), so records are saved only in this browser (localStorage).'
+      : 'Cloud storage is not configured, so records are saved only in this browser (localStorage). Clearing site data or switching browsers loses them, so export a backup regularly. Backup files use the same format as the iOS app.';
+    setStatus('Saved in this browser only');
+    loans = readKey(KEY);
+    render();
+  }
+})();
+</script>
+</body>
+</html>
