@@ -239,7 +239,7 @@
     </div>
 
     <div class="callout">
-      <p><strong>How interest is calculated.</strong> Rate may be per month or per year (yearly ÷ 12 per month). Elapsed time is whole calendar months plus leftover days ÷ 30. <strong>Simple</strong> interest accrues on the outstanding principal only; <strong>compound</strong> adds unpaid interest to the balance every month. Each payment clears accrued interest first, then reduces principal. If more money is lent or borrowed later, use <strong>+ Lend more / + Borrow more</strong>: the amount is added to the principal from the date you enter and earns interest at the same rate, while interest already accrued stays unchanged. Amounts are kept in whole paise.</p>
+      <p><strong>How interest is calculated.</strong> Rate may be per month or per year (yearly ÷ 12 per month). Elapsed time is whole calendar months plus leftover days ÷ 30. <strong>Simple</strong> interest accrues on the outstanding principal only; <strong>compound</strong> adds unpaid interest to the balance every month. Each payment clears accrued interest first, then reduces principal. If more money is lent or borrowed later, use <strong>+ Lend more / + Borrow more</strong>: the amount is added to the principal from the date you enter and earns interest at the same rate, while interest already accrued stays unchanged. Amounts are kept in whole minor units (paise, cents). Each loan has its own currency; totals are never converted between currencies, so the summary shows one figure per currency.</p>
     </div>
   </div>
 
@@ -268,7 +268,8 @@
     <div class="controls">
       <div><label for="fName" id="fNameLbl">Borrower name</label><input id="fName" type="text" autocomplete="off" placeholder="e.g. Ramesh Kumar"><div class="err" id="eName"></div></div>
       <div><label for="fPhone">Phone (optional)</label><input id="fPhone" type="tel" placeholder="+91"></div>
-      <div><label for="fAmount">Principal amount (₹)</label><input id="fAmount" type="text" inputmode="decimal" placeholder="100000"><div class="err" id="eAmount"></div></div>
+      <div><label for="fAmount" id="fAmountLbl">Principal amount (₹)</label><input id="fAmount" type="text" inputmode="decimal" placeholder="100000"><div class="err" id="eAmount"></div></div>
+      <div><label for="fCurrency">Currency</label><select id="fCurrency"></select></div>
       <div><label for="fDate">Loan date</label><input id="fDate" type="date"><div class="err" id="eDate"></div></div>
       <div><label for="fRate">Interest rate (%)</label><input id="fRate" type="text" inputmode="decimal" placeholder="2"><div class="err" id="eRate"></div></div>
       <div><label for="fPeriod">Rate is per</label><select id="fPeriod"><option value="month">Month</option><option value="year">Year</option></select></div>
@@ -359,19 +360,34 @@
     }
 
     // ================= money =================
-    function inr(paise, decimals = true) {
-      const neg = paise < 0, abs = Math.abs(Math.round(paise));
-      const rupees = String(Math.floor(abs / 100));
-      let g = rupees;
-      if (rupees.length > 3) g = rupees.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + rupees.slice(-3);
-      return (neg ? '-' : '') + '₹' + g + (decimals ? '.' + pad(abs % 100) : '');
+    // Amounts are kept as integer minor units (x100) in the loan's own currency. Only 2-decimal currencies are offered.
+    const CURRENCIES = {
+        INR: ['₹', 'Indian rupee'], USD: ['$', 'US dollar'], EUR: ['€', 'Euro'], GBP: ['£', 'British pound'],
+        AED: ['AED ', 'UAE dirham'], SGD: ['S$', 'Singapore dollar'], AUD: ['A$', 'Australian dollar'], CAD: ['C$', 'Canadian dollar'],
+        CHF: ['CHF ', 'Swiss franc'], SAR: ['SAR ', 'Saudi riyal'], QAR: ['QAR ', 'Qatari riyal'], MYR: ['RM', 'Malaysian ringgit'],
+        NZD: ['NZ$', 'New Zealand dollar'], HKD: ['HK$', 'Hong Kong dollar'], ZAR: ['R', 'South African rand']
+    };
+    const DEFAULT_CUR = 'INR', CUR_KEY = 'lendledger.currency';
+    const curOf = c => (CURRENCIES[c] ? c : DEFAULT_CUR);
+    const curSymbol = c => CURRENCIES[curOf(c)][0];
+    function money(minor, cur, decimals = true) {
+        const neg = minor < 0, abs = Math.abs(Math.round(minor));
+        const whole = String(Math.floor(abs / 100));
+        let g = whole;
+        if (curOf(cur) === 'INR') {
+            if (whole.length > 3) g = whole.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + whole.slice(-3);
+        } else {
+            g = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        }
+        return (neg ? '-' : '') + curSymbol(cur) + g + (decimals ? '.' + pad(abs % 100) : '');
     }
+    const fmtFor = cur => (minor, decimals = true) => money(minor, cur, decimals);
     function parseRupees(input) {
-      const c = String(input).replace(/[,\s₹]/g, '');
-      if (!/^\d+(\.\d{1,2})?$/.test(c)) return null;
-      const [r, f = ''] = c.split('.');
-      const p = Number(r) * 100 + Number(f.padEnd(2, '0'));
-      return Number.isSafeInteger(p) && p > 0 ? p : null;
+        const c = String(input).replace(/[,\s]/g, '').replace(/^[^\d.]+/, '');
+        if (!/^\d+(\.\d{1,2})?$/.test(c)) return null;
+        const [r, f = ''] = c.split('.');
+        const p = Number(r) * 100 + Number(f.padEnd(2, '0'));
+        return Number.isSafeInteger(p) && p > 0 ? p : null;
     }
     const paiseToInput = p => (p % 100 === 0 ? String(p / 100) : `${Math.floor(p / 100)}.${pad(p % 100)}`);
 
@@ -465,7 +481,7 @@
                 .filter(p => p && typeof p.id === 'string' && isPaise(p.amount) && typeof p.date === 'string' && isValidISO(p.date))
                 .map(p => ({ id: p.id, date: p.date, amount: p.amount, note: typeof p.note === 'string' ? p.note : undefined }));
         out.push({ id: l.id, counterparty: l.counterparty, phone: typeof l.phone === 'string' ? l.phone : undefined,
-          direction: l.direction, principal: l.principal, rate: l.rate, ratePeriod: l.ratePeriod, interestType: l.interestType,
+          direction: l.direction, currency: curOf(l.currency), principal: l.principal, rate: l.rate, ratePeriod: l.ratePeriod, interestType: l.interestType,
           startDate: l.startDate, notes: typeof l.notes === 'string' ? l.notes : undefined, payments, topUps,
           createdAt: typeof l.createdAt === 'string' ? l.createdAt : new Date().toISOString() });
       }
@@ -588,23 +604,30 @@
     function render() {
       const today = todayISO();
       const rows = loans.map(l => ({ l, s: computeLoan(l, today) }));
-      const sum = (arr, f) => arr.reduce((a, r) => a + f(r), 0);
+      // Totals are never converted between currencies: each currency gets its own figure.
+      const totalText = (arr, f) => {
+        const by = {};
+        arr.forEach(r => { const c = curOf(r.l.currency); by[c] = (by[c] || 0) + f(r); });
+        const parts = Object.keys(by).filter(c => by[c] > 0).sort((a, b) => (a === DEFAULT_CUR ? -1 : b === DEFAULT_CUR ? 1 : a < b ? -1 : 1)).map(c => money(by[c], c, false));
+        return parts.length ? parts.join(' · ') : money(0, DEFAULT_CUR, false);
+      };
       const lent = rows.filter(r => r.l.direction === 'lent'), borrowed = rows.filter(r => r.l.direction === 'borrowed');
       const active = rows.filter(r => !r.s.settled);
-      $('mReceive').textContent = inr(sum(lent, r => r.s.totalDue), false);
+      $('mReceive').textContent = totalText(lent, r => r.s.totalDue);
       $('mReceiveNote').textContent = `${lent.filter(r => !r.s.settled).length} active loans lent`;
-      $('mOwe').textContent = inr(sum(borrowed, r => r.s.totalDue), false);
+      $('mOwe').textContent = totalText(borrowed, r => r.s.totalDue);
       $('mOweNote').textContent = `${borrowed.filter(r => !r.s.settled).length} active loans borrowed`;
-      $('mIntRecv').textContent = inr(sum(lent, r => r.s.interestOutstanding), false);
+      $('mIntRecv').textContent = totalText(lent, r => r.s.interestOutstanding);
       $('mActive').textContent = active.length;
       $('mActiveNote').textContent = `${rows.length - active.length} settled`;
+      const curs = [...new Set(rows.map(r => curOf(r.l.currency)))];
       $('recap').textContent = rows.length
-              ? `${rows.length} of ${MAX_LOANS} loans · as of ${fmtDate(today)} · all amounts in Indian rupees (₹)`
-              : 'Record money you lent or borrowed — interest is worked out automatically in ₹';
+              ? `${rows.length} of ${MAX_LOANS} loans · as of ${fmtDate(today)} · amounts in ${curs.length > 1 ? 'each loan\u2019s own currency (' + curs.join(', ') + ')' : CURRENCIES[curs[0]][1] + ' (' + curs[0] + ')'}`
+              : 'Record money you lent or borrowed — interest is worked out automatically';
 
       const vis = rows.filter(r => filter === 'all' || filter === r.l.direction || (filter === 'active' && !r.s.settled) || (filter === 'settled' && r.s.settled))
               .sort((a, b) => Number(a.s.settled) - Number(b.s.settled) || (a.l.startDate < b.l.startDate ? 1 : -1));
-      $('loanRows').innerHTML = vis.map(({ l, s }) => `
+      $('loanRows').innerHTML = vis.map(({ l, s }) => { const inr = fmtFor(l.currency); return `
       <tr class="click" data-open="${esc(l.id)}" tabindex="0">
         <td><strong>${esc(l.counterparty)}</strong></td>
         <td>${l.direction === 'lent' ? 'Lent' : 'Borrowed'}</td>
@@ -614,7 +637,7 @@
         <td class="num">${inr(s.interestOutstanding)}</td>
         <td class="num"><strong>${inr(s.totalDue)}</strong></td>
         <td><span class="tag ${s.settled ? 'gray' : l.direction === 'lent' ? 'green' : 'red'}">${s.settled ? 'Settled' : l.direction === 'lent' ? 'To receive' : 'To pay'}</span></td>
-      </tr>`).join('');
+      </tr>`; }).join('');
       $('emptyMsg').hidden = rows.length > 0;
       document.querySelectorAll('#filters button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
       renderDetail();
@@ -624,7 +647,7 @@
       const loan = loans.find(l => l.id === openId);
       $('detail').hidden = !loan;
       if (!loan) return;
-      const today = todayISO(), s = computeLoan(loan, today), lent = loan.direction === 'lent';
+      const today = todayISO(), s = computeLoan(loan, today), lent = loan.direction === 'lent', inr = fmtFor(loan.currency);
       $('dTitle').textContent = loan.counterparty;
       $('dSub').textContent = `${lent ? 'Lent to' : 'Borrowed from'} ${loan.counterparty} · ${describeRate(loan)}`;
       $('dPay').textContent = lent ? '+ Payment received' : '+ Payment made';
@@ -674,10 +697,20 @@
               ? 'Interest is charged only on the outstanding principal.'
               : 'Unpaid interest is added to the balance every month and earns interest too.';
     }
+    function curLabel(c) { return `${CURRENCIES[curOf(c)][1]} (${curSymbol(c).trim()})`; }
+    function applyFormCurrency() {
+      $('fAmountLbl').textContent = `Principal amount (${curSymbol($('fCurrency').value).trim()})`;
+      $('fPhone').placeholder = $('fCurrency').value === 'INR' ? '+91' : '+';
+    }
     function openLoanForm(loan) {
       editingId = loan ? loan.id : null;
       $('loanDlgTitle').textContent = loan ? 'Edit loan' : 'New loan';
       setDir(loan ? loan.direction : 'lent');
+      if (!$('fCurrency').options.length)
+        $('fCurrency').innerHTML = Object.keys(CURRENCIES).map(c => `<option value="${c}">${c} · ${CURRENCIES[c][1]}</option>`).join('');
+      let last = DEFAULT_CUR; try { last = localStorage.getItem(CUR_KEY) || DEFAULT_CUR; } catch (e) { /* ignore */ }
+      $('fCurrency').value = curOf(loan ? loan.currency : last);
+      applyFormCurrency();
       $('fName').value = loan ? loan.counterparty : '';
       $('fPhone').value = loan ? loan.phone || '' : '';
       $('fAmount').value = loan ? paiseToInput(loan.principal) : '';
@@ -695,24 +728,25 @@
       const name = $('fName').value.trim(), principal = parseRupees($('fAmount').value);
       const rateStr = $('fRate').value.trim(), rate = Number(rateStr), date = $('fDate').value;
       const e = { eName: !name ? 'Enter the person’s name' : '',
-        eAmount: principal === null ? 'Enter a valid amount in rupees (up to 2 decimals)' : '',
+        eAmount: principal === null ? 'Enter a valid amount (up to 2 decimals)' : '',
         eDate: !isValidISO(date) ? 'Pick a valid date' : '',
         eRate: rateStr === '' || !Number.isFinite(rate) || rate < 0 || rate > 1000 ? 'Enter a rate between 0 and 1000' : '' };
       Object.keys(e).forEach(k => $(k).textContent = e[k]);
       if (Object.values(e).some(Boolean)) return;
       const existing = loans.find(l => l.id === editingId);
       const loan = { id: existing ? existing.id : newId(), counterparty: name, phone: $('fPhone').value.trim() || undefined,
-        direction: formDir, principal, rate, ratePeriod: $('fPeriod').value, interestType: $('fType').value, startDate: date,
+        direction: formDir, currency: curOf($('fCurrency').value), principal, rate, ratePeriod: $('fPeriod').value, interestType: $('fType').value, startDate: date,
         notes: $('fNotes').value.trim() || undefined, payments: existing ? existing.payments : [], topUps: existing ? existing.topUps : [],
         createdAt: existing ? existing.createdAt : new Date().toISOString() };
       loans = existing ? loans.map(l => (l.id === loan.id ? loan : l)) : [loan, ...loans];
+      try { localStorage.setItem(CUR_KEY, loan.currency); } catch (e) { /* ignore */ }
       save(); $('loanDlg').close(); openId = loan.id; render(); toast('Loan saved');
     }
 
     // ================= payment form =================
     function updatePayPreview() {
       const loan = loans.find(l => l.id === openId); if (!loan) return;
-      const date = $('pDate').value, d = isValidISO(date) ? date : todayISO(), s = computeLoan(loan, d);
+      const date = $('pDate').value, d = isValidISO(date) ? date : todayISO(), s = computeLoan(loan, d), inr = fmtFor(loan.currency);
       $('payDue').textContent = inr(s.totalDue);
       $('payDueSplit').textContent = `Principal ${inr(s.principalOutstanding)} + interest ${inr(s.interestOutstanding)}`;
       const p = parseRupees($('pAmount').value);
@@ -726,14 +760,14 @@
     function openPayForm() {
       const loan = loans.find(l => l.id === openId); if (!loan || txFull(loan)) return;
       $('payTitle').textContent = `${loan.direction === 'lent' ? 'Payment received from' : 'Payment made to'} ${loan.counterparty}`;
-      $('pAmountLbl').textContent = loan.direction === 'lent' ? 'Amount received (₹)' : 'Amount paid (₹)';
+      $('pAmountLbl').textContent = `${loan.direction === 'lent' ? 'Amount received' : 'Amount paid'} (${curSymbol(loan.currency).trim()})`;
       $('pAmount').value = ''; $('pNote').value = ''; $('pDate').value = todayISO(); $('ePay').textContent = '';
       updatePayPreview(); $('payDlg').showModal(); $('pAmount').focus();
     }
     function savePayment() {
       const loan = loans.find(l => l.id === openId); if (!loan || txFull(loan)) return;
       const p = parseRupees($('pAmount').value), date = $('pDate').value;
-      if (p === null) { $('ePay').textContent = 'Enter a valid amount in rupees'; return; }
+      if (p === null) { $('ePay').textContent = 'Enter a valid amount'; return; }
       if (!isValidISO(date)) { $('ePay').textContent = 'Pick a valid date'; return; }
       if (date < loan.startDate) { $('ePay').textContent = 'Payment date cannot be before the loan date'; return; }
       loan.payments.push({ id: newId(), date, amount: p, note: $('pNote').value.trim() || undefined });
@@ -743,7 +777,7 @@
     // ================= additional amount on top of the original loan =================
     function updateTopPreview() {
       const loan = loans.find(l => l.id === openId); if (!loan) return;
-      const date = $('tDate').value, d = isValidISO(date) ? date : todayISO(), s = computeLoan(loan, d);
+      const date = $('tDate').value, d = isValidISO(date) ? date : todayISO(), s = computeLoan(loan, d), inr = fmtFor(loan.currency);
       $('topDue').textContent = inr(s.totalDue);
       $('topDueSplit').textContent = `Principal ${inr(s.principalOutstanding)} + interest ${inr(s.interestOutstanding)}`;
       const a = parseRupees($('tAmount').value);
@@ -755,14 +789,14 @@
       const loan = loans.find(l => l.id === openId); if (!loan || txFull(loan)) return;
       const lent = loan.direction === 'lent';
       $('topTitle').textContent = `${lent ? 'Lend more to' : 'Borrow more from'} ${loan.counterparty}`;
-      $('tAmountLbl').textContent = lent ? 'Additional amount lent (₹)' : 'Additional amount borrowed (₹)';
+      $('tAmountLbl').textContent = `${lent ? 'Additional amount lent' : 'Additional amount borrowed'} (${curSymbol(loan.currency).trim()})`;
       $('tAmount').value = ''; $('tNote').value = ''; $('tDate').value = todayISO(); $('eTop').textContent = '';
       updateTopPreview(); $('topDlg').showModal(); $('tAmount').focus();
     }
     function saveTopUp() {
       const loan = loans.find(l => l.id === openId); if (!loan || txFull(loan)) return;
       const a = parseRupees($('tAmount').value), date = $('tDate').value;
-      if (a === null) { $('eTop').textContent = 'Enter a valid amount in rupees'; return; }
+      if (a === null) { $('eTop').textContent = 'Enter a valid amount'; return; }
       if (!isValidISO(date)) { $('eTop').textContent = 'Pick a valid date'; return; }
       if (date < loan.startDate) { $('eTop').textContent = 'Date cannot be before the loan date'; return; }
       loan.topUps = [...(loan.topUps || []), { id: newId(), date, amount: a, note: $('tNote').value.trim() || undefined }];
@@ -771,9 +805,10 @@
 
     // ================= statement / backup =================
     function statement(loan) {
-      const today = todayISO(), s = computeLoan(loan, today);
+      const today = todayISO(), s = computeLoan(loan, today), inr = fmtFor(loan.currency);
       return [`Loan statement as of ${fmtDate(today)}`,
         `${loan.direction === 'lent' ? 'Lent to' : 'Borrowed from'}: ${loan.counterparty}`,
+        `Currency: ${curOf(loan.currency)}`,
         `Principal: ${inr(loan.principal)} on ${fmtDate(loan.startDate)}`,
         ...s.entries.filter(e => e.kind === 'topup').map(e => `Additional: ${inr(e.amount)} on ${fmtDate(e.date)}`),
         ...(s.additional ? [`Total principal given: ${inr(s.totalPrincipal)}`] : []),
@@ -837,6 +872,7 @@
     });
     $('fDirection').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setDir(b.dataset.v); });
     $('fType').addEventListener('change', typeHelp);
+    $('fCurrency').addEventListener('change', applyFormCurrency);
     $('loanSave').addEventListener('click', saveLoan);
     $('loanCancel').addEventListener('click', () => $('loanDlg').close());
     $('loanForm').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); saveLoan(); } });
