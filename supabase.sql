@@ -3,10 +3,10 @@
 -- 1. Create a free project at https://supabase.com.
 -- 2. Open SQL Editor, paste this whole file and click Run.
 -- 3. Project Settings -> API: copy the Project URL and the "anon public" key into the
---    CONFIG block at the top of the <script> in lendledger.html.
+--    CONFIG block at the top of the <script> in index.html.
 -- 4. Authentication -> URL Configuration: set Site URL to your GitHub Pages address
---    (for example https://<user>.github.io/<repo>/) and add the same address (with the file name,
---    e.g. https://<user>.github.io/<repo>/lendledger.html) to "Redirect URLs". The "Forgot
+--    (for example https://<user>.github.io/<repo>/) and add the same address to "Redirect URLs"
+--    (no wildcards). The "Forgot
 --    password?" email link only works for addresses on that allow-list.
 -- 5. Authentication -> Providers -> Email: keep "Confirm email" on (recommended), or turn it off
 --    if you want instant sign-up while testing.
@@ -58,8 +58,18 @@ create trigger loans_touch before update on public.loans
 create or replace function public.enforce_loan_limits() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if tg_op = 'INSERT' and (select count(*) from public.loans where user_id = new.user_id and id <> new.id) >= 20 then
-    raise exception 'Loan limit reached: up to 20 loans per user' using errcode = 'check_violation';
+  if jsonb_typeof(new.data) <> 'object' then
+    raise exception 'Invalid loan data' using errcode = 'check_violation';
+  end if;
+  if pg_column_size(new.data) > 65536 then
+    raise exception 'Loan data too large (max 64 KB per loan)' using errcode = 'check_violation';
+  end if;
+  if tg_op = 'INSERT' then
+    -- Serialize inserts per user so concurrent requests cannot overshoot the limit.
+    perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 0));
+    if (select count(*) from public.loans where user_id = new.user_id and id <> new.id) >= 20 then
+      raise exception 'Loan limit reached: up to 20 loans per user' using errcode = 'check_violation';
+    end if;
   end if;
   if coalesce(jsonb_array_length(case when jsonb_typeof(new.data->'payments') = 'array' then new.data->'payments' end), 0)
    + coalesce(jsonb_array_length(case when jsonb_typeof(new.data->'topUps') = 'array' then new.data->'topUps' end), 0) > 50 then

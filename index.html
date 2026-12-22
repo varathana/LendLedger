@@ -572,6 +572,8 @@
       if (add.length < legacy.filter(l => !have.has(l.id)).length) alert(`Only ${add.length} of the browser-saved loan(s) were uploaded: an account can hold ${MAX_LOANS} loans with up to ${MAX_TX} entries each.`);
       loans = [...loans, ...add];
       save();
+      while (syncing) await new Promise(r => setTimeout(r, 200));
+      if (add.length && !isDirty()) { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
     }
     async function onSignedIn(session) {
       user = session.user; cacheKey = KEY + '.' + user.id; synced = new Map(); openId = null;
@@ -589,8 +591,18 @@
         if (fresh && !syncing) setStatus('Saved to cloud');
       } catch (e) { setStatus('Offline · showing cached data', true); }
     }
+    function purgeCaches() {
+      // Remove cached loans of every account once nobody is signed in, except caches holding edits not yet uploaded.
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(KEY + '.') && !k.endsWith('.pending') && !localStorage.getItem(k + '.pending')) localStorage.removeItem(k);
+        }
+      } catch (e) { /* ignore */ }
+    }
     function onSignedOut() {
       user = null; cacheKey = KEY; loans = []; synced = new Map(); openId = null; clearTimeout(retryTimer);
+      purgeCaches();
       $('app').hidden = true; $('userBox').hidden = true; $('authGate').hidden = false;
       setStatus('Signed out'); render();
     }
