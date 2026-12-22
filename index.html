@@ -148,6 +148,7 @@
       <p class="note" id="aInfo" role="status" style="margin-top:0;font-weight:700"></p>
       <div class="actions"><button type="submit" class="btn primary" id="aSignIn">Sign in</button><button type="button" class="btn" id="aSignUp">Create account</button><button type="button" class="btn" id="aForgot">Forgot password?</button></div>
     </form>
+    <p class="note android-dl" style="text-align:center;margin:14px 0 0"><a href="downloads/LendLedger.apk" download="LendLedger.apk">Get the Android app (.apk)</a></p>
   </div>
 </div>
 
@@ -257,6 +258,11 @@
         <input type="file" id="importFile" accept=".json,application/json" hidden>
         <span class="note" id="backupMsg" role="status" style="margin:0"></span>
       </div>
+    </div>
+    <div class="panel android-dl" style="margin-top:16px">
+      <div class="panel-head"><h3>Android app</h3></div>
+      <p class="note" style="margin-top:0">Install LendLedger on an Android phone. Download the file, open it, and allow “Install unknown apps” if Android asks. It opens this same site and uses the same account.</p>
+      <div class="actions"><a class="btn primary" style="text-decoration:none" href="downloads/LendLedger.apk" download="LendLedger.apk">Download Android app (.apk)</a></div>
     </div>
   </div>
 </div>
@@ -998,6 +1004,10 @@
       render();
     }
   })();
+
+  // Hide the download links inside the installed app, where they make no sense.
+  if (matchMedia('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://'))
+    document.querySelectorAll('.android-dl').forEach(el => { el.hidden = true; });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { /* app still works online */ });
 </script>

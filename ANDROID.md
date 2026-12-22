@@ -37,7 +37,7 @@ If you publish to Google Play with **Play App Signing** (the default), Google re
 
 ## 4. Install on your phone (test)
 
-Copy the `.apk` to the phone, open it, and allow "install unknown apps" for your file manager. Sign in with Google and check that loans load.
+The signed APK is stored in this repo at `downloads/LendLedger.apk`, and the web app links to it (Backup tab, and under the sign-in form). On the phone, download https://varathana.github.io/LendLedger/downloads/LendLedger.apk, open it and allow "install unknown apps". Sign in with Google and check that loans load. The signing key (`signing.keystore`, `signing-key-info.txt`) is never stored in the repo; `.gitignore` blocks it. `android/assetlinks.json` is a copy of the file that must be hosted at the domain root (step 3). When you rebuild the package, replace `downloads/LendLedger.apk`.
 
 ## 5. Publish on Google Play
 

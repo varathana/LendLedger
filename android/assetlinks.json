@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.varathana.lendledger",
+        "sha256_cert_fingerprints": ["FD:7F:42:68:97:8F:99:5E:6C:41:11:F5:0E:70:46:7D:5A:0F:FE:29:44:2F:3A:39:1C:66:D5:B3:68:1C:8B:32"]
+      }
+    }]
