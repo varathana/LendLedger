@@ -1,6 +1,6 @@
 // Offline shell for the installed app. Only same-origin GET requests are handled; Supabase and font requests go straight to the network.
-const CACHE = 'lendledger-shell-v2';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'lendledger-shell-v3';
+const SHELL = ['./', 'index.html', 'vendor/supabase-js-2.121.0.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
